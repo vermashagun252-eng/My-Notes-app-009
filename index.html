@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6d5ce8">
+<title>My Notes</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#f5f4fb;--card:#fff;--ink:#242238;--muted:#77748b;--accent:#6d5ce8;--line:#e8e5f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,sans-serif}
+header{background:linear-gradient(135deg,#6d5ce8,#9a79ed);color:white;padding:24px 18px 28px;border-radius:0 0 25px 25px}
+header h1{margin:0;font-size:25px}header p{margin:6px 0 0;opacity:.9;font-size:14px}
+main{max-width:650px;margin:auto;padding:16px}
+.panel,.note{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:15px;margin-bottom:14px;box-shadow:0 4px 15px #29204b0a}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 5px}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:11px;padding:12px;font:inherit;background:#fff;color:var(--ink);outline-color:var(--accent)}
+textarea{min-height:125px;resize:vertical}
+button{border:0;border-radius:11px;padding:11px 14px;font:600 14px system-ui;cursor:pointer}
+.primary{background:var(--accent);color:#fff;width:100%;margin-top:12px}
+.secondary{background:#efedff;color:#5142c4}.danger{background:#fff0f0;color:#b83232}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 2px 10px}
+.topline h2{font-size:18px;margin:0}.count{color:var(--muted);font-size:13px}
+.note h3{margin:0 0 6px;font-size:17px;overflow-wrap:anywhere}.tag{font-size:11px;color:#5a4bc7;background:#efedff;padding:4px 8px;border-radius:30px}
+.note p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin:12px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.empty{text-align:center;color:var(--muted);padding:25px 8px}
+small{color:var(--muted)}.hint{font-size:12px;color:var(--muted);line-height:1.5;margin-top:10px}
+</style>
+</head>
+<body>
+<header><h1>📒 My Notes</h1><p>तुम्हारी अपनी डिजिटल नोटबुक</p></header>
+<main>
+<section class="panel">
+  <h2 id="formHeading" style="margin:0 0 8px;font-size:18px">नया नोट लिखो</h2>
+  <label for="title">नोट का नाम</label><input id="title" placeholder="जैसे — हिंदी के नोट्स">
+  <label for="category">कैटेगरी</label>
+  <select id="category"><option>पढ़ाई</option><option>HP Patwari</option><option>कुंडली</option><option>Personal</option><option>अन्य</option></select>
+  <label for="content">नोट लिखो</label><textarea id="content" placeholder="यहाँ अपना नोट लिखो..."></textarea>
+  <button class="primary" id="saveBtn">＋ नोट सेव करो</button>
+  <button class="secondary" id="cancelBtn" style="display:none;width:100%;margin-top:8px">एडिट रद्द करो</button>
+  <div class="hint">नोट्स इसी फोन के ब्राउज़र में सेव होंगे। ब्राउज़र का डेटा साफ़ करने पर नोट्स मिट सकते हैं।</div>
+</section>
+<div class="topline"><h2>मेरे नोट्स</h2><span class="count" id="count">0 नोट</span></div>
+<input id="search" placeholder="🔎 अपने नोट्स खोजो..." style="margin-bottom:13px">
+<div id="notes"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let notes=JSON.parse(localStorage.getItem('myNotesV1')||'[]'), editing=null;
+function persist(){localStorage.setItem('myNotesV1',JSON.stringify(notes));render()}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function resetForm(){editing=null;$('title').value='';$('content').value='';$('category').selectedIndex=0;$('formHeading').textContent='नया नोट लिखो';$('saveBtn').textContent='＋ नोट सेव करो';$('cancelBtn').style.display='none'}
+$('saveBtn').onclick=()=>{
+ const title=$('title').value.trim(),content=$('content').value.trim(),category=$('category').value;
+ if(!title||!content){alert('नोट का नाम और नोट दोनों लिखो।');return}
+ if(editing!==null){notes=notes.map(n=>n.id===editing?{...n,title,content,category,updated:Date.now()}:n)}
+ else notes.unshift({id:Date.now(),title,content,category,updated:Date.now()});
+ persist();resetForm();
+};
+$('cancelBtn').onclick=resetForm;
+$('search').oninput=render;
+function render(){
+ const q=$('search').value.toLowerCase();
+ const filtered=notes.filter(n=>(n.title+' '+n.content+' '+n.category).toLowerCase().includes(q));
+ $('count').textContent=notes.length+' नोट';
+ if(!filtered.length){$('notes').innerHTML='<div class="empty">अभी कोई नोट नहीं है।<br>ऊपर अपना पहला नोट लिखो ✨</div>';return}
+ $('notes').innerHTML=filtered.map(n=>`<article class="note"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>${escapeHTML(n.title)}</h3><span class="tag">${escapeHTML(n.category)}</span></div><p>${escapeHTML(n.content)}</p><div class="actions"><button class="secondary" onclick="editNote(${n.id})">✏️ एडिट</button><button class="secondary" onclick="copyNote(${n.id})">कॉपी</button><button class="danger" onclick="deleteNote(${n.id})">हटाओ</button></div></article>`).join('');
+}
+window.editNote=id=>{const n=notes.find(x=>x.id===id);if(!n)return;editing=id;$('title').value=n.title;$('content').value=n.content;$('category').value=n.category;$('formHeading').textContent='नोट एडिट करो';$('saveBtn').textContent='सेव बदलाव';$('cancelBtn').style.display='block';window.scrollTo({top:0,behavior:'smooth'})};
+window.deleteNote=id=>{if(confirm('क्या यह नोट हटाना है?')){notes=notes.filter(n=>n.id!==id);persist();if(editing===id)resetForm()}};
+window.copyNote=id=>{const n=notes.find(x=>x.id===id);navigator.clipboard?.writeText(n.title+'\n\n'+n.content).then(()=>alert('नोट कॉपी हो गया।')).catch(()=>alert('कॉपी नहीं हो पाया।'))};
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>
